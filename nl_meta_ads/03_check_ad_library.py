@@ -118,6 +118,7 @@ async def check(pg, name, fb_url):
     ads = {k: v for k, v in ads.items() if v["page_id"] == rec["page_id"]}
     starts = [a["start_date"] for a in ads.values() if a["start_date"]]
     return {**rec, "active_ads": count or 0, "ads_loaded": len(ads),
+            "earliest_date_complete": len(ads) >= (count or 0),
             "page_name": next((a["page_name"] for a in ads.values()), ""),
             "earliest_start_date": datetime.fromtimestamp(min(starts), timezone.utc).date().isoformat() if starts else "",
             "ad_library_url": url}
@@ -125,7 +126,7 @@ async def check(pg, name, fb_url):
 
 async def main():
     rows = list(csv.DictReader((DATA / "businesses_with_facebook.csv").open()))
-    done = {json.loads(l)["facebook_url"] for l in OUT.open()} if OUT.exists() else set()
+    done = set() if "--refresh" in sys.argv else ({json.loads(l)["facebook_url"] for l in OUT.open()} if OUT.exists() else set())
     todo, seen = [], set(done)
     for r in rows:
         if r["facebook_url"] and r["facebook_url"] not in seen:

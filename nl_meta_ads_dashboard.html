@@ -85,9 +85,11 @@
 
   fetch("nl_businesses_meta_ads.csv").then(r => r.text()).then(text => {
     const data = parseCSV(text);
-    const totalAds = data.reduce((s, d) => s + Number(d.active_ad_count), 0);
+    const perPage = {};
+    data.forEach(d => { perPage[d.facebook_page_id] = Math.max(perPage[d.facebook_page_id] || 0, Number(d.active_ad_count)); });
+    const totalAds = Object.values(perPage).reduce((s, n) => s + n, 0);
     document.getElementById("totals").textContent =
-      `${data.length} businesses with at least one active Meta ad, ${totalAds} active ads in total.`;
+      `${data.length} businesses with at least one active Meta ad, ${totalAds} active ads across ${Object.keys(perPage).length} distinct pages.`;
     drawBarChart("townChart", countBy(data, "town"), "#0072B2");
     drawBarChart("categoryChart", countBy(data, "category"), "#E69F00");
 

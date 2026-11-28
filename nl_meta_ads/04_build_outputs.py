@@ -8,7 +8,7 @@ HERE = Path(__file__).parent
 ROOT = HERE.parent
 DATA = HERE / "data"
 FIELDS = ["name", "town", "category", "facebook_page_url", "facebook_page_id", "active_ad_count",
-          "earliest_ad_start_date", "ad_library_url", "website", "yp_categories", "facebook_source", "match_method", "page_scope"]
+          "earliest_ad_start_date", "ad_library_url", "website", "yp_categories", "facebook_source", "match_method", "page_scope", "earliest_date_complete"]
 
 
 ALIASES = {
@@ -32,10 +32,11 @@ def main():
     for line in (DATA / "ad_library_results.jsonl").open():
         r = json.loads(line)
         ads[r["facebook_url"]] = r
+    url_to_pid = {u: a.get("page_id") or u for u, a in ads.items()}
     towns_per_page = {}
     for b in biz:
         if b["facebook_url"]:
-            towns_per_page.setdefault(b["facebook_url"], set()).add(norm_town(b["town"]))
+            towns_per_page.setdefault(url_to_pid.get(b["facebook_url"], b["facebook_url"]), set()).add(norm_town(b["town"]))
     out, seen = [], set()
     for b in biz:
         a = ads.get(b["facebook_url"])
@@ -52,7 +53,8 @@ def main():
             "active_ad_count": a["active_ads"], "earliest_ad_start_date": a.get("earliest_start_date", ""),
             "ad_library_url": a["ad_library_url"], "website": b["website"], "yp_categories": b["category"],
             "facebook_source": b["facebook_source"], "match_method": a["match_method"],
-            "page_scope": "multi_location" if len(towns_per_page[b["facebook_url"]]) >= 3 else "local",
+            "earliest_date_complete": a.get("ads_loaded", 0) >= (a["active_ads"] or 0),
+            "page_scope": "multi_location" if len(towns_per_page[url_to_pid.get(b["facebook_url"], b["facebook_url"])]) >= 3 else "local",
         })
     out.sort(key=lambda r: (r["town"], r["category"], r["name"]))
     with (ROOT / "nl_businesses_meta_ads.csv").open("w", newline="") as f:

@@ -6,10 +6,10 @@ Generated 2026-11-28 from public YellowPages.ca listings, business websites and 
 |---|---|
 | Directory listings collected (NL) | 2809 |
 | Listings with a discoverable Facebook page | 942 |
-| Unique Facebook pages checked in Ad Library | 595 |
+| Unique Facebook pages checked in Ad Library | 601 |
 | Unique pages with ≥1 active ad | 74 |
 | Rows in `nl_businesses_meta_ads.csv` (page × town) | 167 |
-| …of which local pages (`page_scope = local`) | 73 |
+| …of which local pages (`page_scope = local`) | 72 |
 
 ## By town
 
