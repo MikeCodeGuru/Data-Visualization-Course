@@ -19,7 +19,8 @@ def clean(url):
     m = re.match(r"https?://[^/]+/(profile\.php\?id=\d+|[^?#]+)", url)
     if not m or m.group(1).lower() in ("", "home.php", "pages", "people"):
         return ""
-    return "https://www.facebook.com/" + m.group(1).rstrip("/") + "/"
+    tail = m.group(1).rstrip("/")
+    return "https://www.facebook.com/" + tail + ("" if "?" in tail else "/")
 
 
 def lookup(site):
