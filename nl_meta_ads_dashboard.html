@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NL Businesses Running Meta Ads</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 24px; color: #222; }
+  h1 { margin-bottom: 4px; }
+  .note { color: #666; font-size: 13px; }
+  .charts { display: flex; flex-wrap: wrap; gap: 32px; }
+  .chart h2 { font-size: 16px; }
+  .bar-label { font-size: 12px; }
+  table { border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+  th, td { border: 1px solid #ddd; padding: 4px 8px; text-align: left; }
+  th { background: #f2f2f2; cursor: pointer; }
+  select { margin: 8px 8px 0 0; }
+</style>
+</head>
+<body>
+<h1>Newfoundland &amp; Labrador businesses running Meta ads</h1>
+<p class="note">Source: <code>nl_businesses_meta_ads.csv</code> (public YellowPages.ca + Meta Ad Library data). Serve this folder with
+  <code>python3 -m http.server</code> and open <code>nl_meta_ads_dashboard.html</code>.</p>
+<p id="totals"></p>
+<div class="charts">
+  <div class="chart"><h2>Businesses by town</h2><svg id="townChart"></svg></div>
+  <div class="chart"><h2>Businesses by category</h2><svg id="categoryChart"></svg></div>
+</div>
+<label>Town <select id="townFilter"><option value="">All</option></select></label>
+<label>Category <select id="categoryFilter"><option value="">All</option></select></label>
+<table id="table"><thead></thead><tbody></tbody></table>
+
+<script>
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], field = "", quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (c === '"') quoted = false;
+        else field += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+      else if (c !== "\r") field += c;
+    }
+    if (field || row.length) { row.push(field); rows.push(row); }
+    const header = rows.shift();
+    return rows.filter(r => r.length === header.length)
+               .map(r => Object.fromEntries(header.map((h, i) => [h, r[i]])));
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  }
+
+  function countBy(data, key) {
+    const counts = {};
+    data.forEach(d => counts[d[key]] = (counts[d[key]] || 0) + 1);
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  }
+
+  function drawBarChart(svgId, entries, color) {
+    const svg = document.getElementById(svgId);
+    const barHeight = 22, labelWidth = 170, chartWidth = 300;
+    const max = Math.max(...entries.map(e => e[1]), 1);
+    svg.setAttribute("width", labelWidth + chartWidth + 40);
+    svg.setAttribute("height", entries.length * barHeight + 10);
+    svg.innerHTML = entries.map(([label, value], i) => {
+      const y = i * barHeight, w = (value / max) * chartWidth;
+      return `<text class="bar-label" x="${labelWidth - 6}" y="${y + 15}" text-anchor="end">${esc(label)}</text>
+              <rect x="${labelWidth}" y="${y + 3}" width="${w}" height="${barHeight - 6}" fill="${color}"></rect>
+              <text class="bar-label" x="${labelWidth + w + 4}" y="${y + 15}">${value}</text>`;
+    }).join("");
+  }
+
+  function renderTable(data) {
+    const cols = ["name", "town", "category", "active_ad_count", "earliest_ad_start_date", "ad_library_url"];
+    document.querySelector("#table thead").innerHTML = "<tr>" + cols.map(c => `<th>${c}</th>`).join("") + "</tr>";
+    document.querySelector("#table tbody").innerHTML = data.map(d => "<tr>" + cols.map(c =>
+      c === "ad_library_url" ? `<td><a href="${esc(d[c])}" target="_blank">Ad Library</a></td>`
+      : c === "name" ? `<td><a href="${esc(d.facebook_page_url)}" target="_blank">${esc(d.name)}</a></td>`
+      : `<td>${esc(d[c])}</td>`).join("") + "</tr>").join("");
+  }
+
+  fetch("nl_businesses_meta_ads.csv").then(r => r.text()).then(text => {
+    const data = parseCSV(text);
+    const totalAds = data.reduce((s, d) => s + Number(d.active_ad_count), 0);
+    document.getElementById("totals").textContent =
+      `${data.length} businesses with at least one active Meta ad, ${totalAds} active ads in total.`;
+    drawBarChart("townChart", countBy(data, "town"), "#0072B2");
+    drawBarChart("categoryChart", countBy(data, "category"), "#E69F00");
+
+    const townFilter = document.getElementById("townFilter");
+    const categoryFilter = document.getElementById("categoryFilter");
+    countBy(data, "town").forEach(([t]) => townFilter.add(new Option(t, t)));
+    countBy(data, "category").forEach(([c]) => categoryFilter.add(new Option(c, c)));
+    const update = () => renderTable(data
+      .filter(d => !townFilter.value || d.town === townFilter.value)
+      .filter(d => !categoryFilter.value || d.category === categoryFilter.value)
+      .sort((a, b) => b.active_ad_count - a.active_ad_count));
+    townFilter.onchange = categoryFilter.onchange = update;
+    update();
+  });
+</script>
+</body>
+</html>
